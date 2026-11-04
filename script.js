@@ -1,296 +1,167 @@
 'use strict';
-
-console.log('script.js підключено');
-console.log('Пашко Ростислав | ІП-53 | Практикум №9 | Варіант 2');
-
-const API_URL = 'https://jsonplaceholder.typicode.com/photos?albumId=1';
+// Обрано Vue 3: CDN і HTML-шаблони дають реактивні компоненти без збірки та JSX.
+// renderProjects із практикуму 7 замінено v-for і компонентом PortfolioItem.
+// Галерея, форма й фотоальбом оновлюються через стан Vue без ручного DOM API.
+const API_URL = 'https://jsonplaceholder.typicode.com/photos';
 const ALBUMS_URL = 'https://jsonplaceholder.typicode.com/albums/';
 const REQUEST_TIMEOUT_MS = 12000;
 
-const currentYear = new Date().getFullYear();
-const selectedCategory = 'Вебдизайн';
-
-// Навчальні дані для перевірки різних категорій і граничних років.
-const works = [
-    { title: 'Навчальний лендинг', year: 2021, category: 'Вебдизайн',
-      image: 'assets/img/project1.svg', alt: 'Ескіз навчального лендингу' },
-    { title: 'Навчальна айдентика', year: 2022, category: 'Графічний дизайн',
-      image: 'assets/img/project2.svg', alt: 'Ескіз навчальної айдентики' },
-    { title: 'Макет каталогу', year: 2023, category: 'Вебдизайн',
-      image: 'assets/img/project2.svg', alt: 'Ескіз каталогу' },
-    { title: 'Афіша події', year: 2024, category: 'Графічний дизайн',
-      image: 'assets/img/project3.svg', alt: 'Ескіз афіші події' },
-    { title: 'Дизайн галереї', year: 2025, category: 'Вебдизайн',
-      image: 'assets/img/project1.svg', alt: 'Ескіз дизайну галереї' },
-    { title: 'Макет портфоліо', year: 2026, category: 'Вебдизайн',
-      image: 'assets/img/project3.svg', alt: 'Ескіз портфоліо' }
-];
-
-const listContainer = document.querySelector('#gallery');
-const projectsCount = document.querySelector('#projects-count');
-const categoryFilter = document.querySelector('#category-filter');
-const filterCount = document.querySelector('#filter-count');
-const form = document.querySelector('#project-form');
-const titleInput = document.querySelector('#project-title');
-const yearInput = document.querySelector('#project-year');
-const categoryInput = document.querySelector('#project-category');
-const yearError = document.querySelector('#year-error');
-const formStatus = document.querySelector('#form-status');
-yearInput.max = String(currentYear);
-
-// Видаляє першу статичну картку з HTML; решту прибере функція рендеру.
-const placeholder = document.querySelector('#gallery article');
-if (placeholder) placeholder.remove();
-
-// Повертає true, якщо за умовою варіанта роботі не більше двох років.
-const isRecent = year => (currentYear - year) <= 2;
-
-// Виводить роботи обраної категорії та повертає кількість знайдених робіт.
-function listWorksByCategory(items, category) {
-    let count = 0;
-
-    console.log(`Роботи категорії «${category}»:`);
-    for (const work of items) {
-        if (work.category === category) {
-            console.log(`${work.title} | ${work.year} | ${work.category}`);
-            count += 1;
+const PortfolioItem = {
+    name: 'PortfolioItem',
+    props: {
+        id: { type: Number, required: true },
+        title: { type: String, required: true },
+        year: { type: Number, required: true },
+        category: { type: String, required: true },
+        thumbnailUrl: { type: String, required: true },
+        description: { type: String, required: true }
+    },
+    emits: ['toggle'],
+    data() {
+        // Кожна картка має незалежний локальний прапорець.
+        return { expanded: false };
+    },
+    methods: {
+        toggleDescription() {
+            this.expanded = !this.expanded;
+            this.$emit('toggle', { id: this.id, title: this.title, expanded: this.expanded });
         }
-    }
+    },
+    template: `
+        <article class="project-card" :data-project-id="id">
+            <h3>{{ title }}</h3>
+            <img :src="thumbnailUrl" :alt="'Ескіз роботи «' + title + '»'" loading="lazy">
+            <p>Рік: {{ year }}</p>
+            <p>{{ category }}</p>
+            <button type="button" class="description-toggle"
+                :aria-expanded="expanded" :aria-controls="'description-' + id"
+                @click="toggleDescription">
+                {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
+            </button>
+            <p v-show="expanded" :id="'description-' + id" class="project-description">
+                {{ description }}
+            </p>
+        </article>`
+};
 
-    console.log(`Знайдено робіт: ${count}`);
-    return count;
-}
-
-// Позначає роботи старші трьох років і повертає їхню кількість.
-function classifyWorksByAge(items, referenceYear) {
-    let olderCount = 0;
-
-    console.log('Класифікація за віком:');
-    for (const work of items) {
-        const age = referenceYear - work.year;
-        if (age > 3) {
-            console.log(`${work.title} (${work.year}): старша 3 років`);
-            olderCount += 1;
-        } else {
-            console.log(`${work.title} (${work.year}): не старша 3 років`);
-        }
-    }
-
-    console.log(`Робіт старших 3 років: ${olderCount}`);
-    return olderCount;
-}
-
-console.log(`Кількість робіт у масиві: ${works.length}`);
-console.log(`Тип title: ${typeof works[0].title}`);
-console.log(`Тип year: ${typeof works[0].year}`);
-console.log(`Тип результату isRecent: ${typeof isRecent(works[0].year)}`);
-
-listWorksByCategory(works, selectedCategory);
-classifyWorksByAge(works, currentYear);
-
-console.log('Перевірка стрілкової функції isRecent:');
-for (const work of works) {
-    console.log(`${work.title} (${work.year}): isRecent = ${isRecent(work.year)}`);
-}
-
-// Спільний рендер із практикуму 7: локальні роботи та адаптовані фото API.
-function renderProjects(projects, container = listContainer) {
-    container.querySelectorAll('article').forEach(card => card.remove());
-    const fragment = document.createDocumentFragment();
-
-    for (const project of projects) {
-        const card = document.createElement('article');
-        card.classList.add('project-card');
-        const title = document.createElement('h3');
-        title.textContent = project.title;
-        const image = document.createElement('img');
-        image.src = project.image;
-        image.alt = project.alt;
-        image.loading = 'lazy';
-        card.append(title, image);
-
-        if (project.id !== undefined) {
-            card.dataset.photoId = String(project.id);
-            image.width = 150;
-            image.height = 150;
-            const identifier = document.createElement('p');
-            identifier.textContent = `ID: ${project.id}`;
-            const imageError = document.createElement('p');
-            imageError.classList.add('image-error');
-            imageError.textContent = 'Мініатюра тимчасово недоступна.';
-            imageError.hidden = true;
-            image.addEventListener('error', () => {
-                image.hidden = true;
-                imageError.hidden = false;
-            }, { once: true });
-            card.append(identifier, imageError);
-        } else {
-            card.dataset.category = project.category;
-            card.dataset.year = String(project.year);
-            const year = document.createElement('p');
-            year.textContent = `Рік: ${project.year}`;
-            const category = document.createElement('p');
-            category.textContent = project.category;
-            card.append(year, category);
-            if (isRecent(project.year)) {
-                card.classList.add('recent');
-                const badge = document.createElement('span');
-                badge.classList.add('project-badge');
-                badge.textContent = 'Нещодавня робота';
-                card.append(badge);
+Vue.createApp({
+    name: 'PortfolioApp',
+    components: { PortfolioItem },
+    data() {
+        return {
+            // Масив попередніх робіт тепер належить реактивному стану застосунку.
+            works: [
+                { id: 1, title: 'Навчальний лендинг', year: 2021, category: 'Вебдизайн',
+                  thumbnailUrl: 'assets/img/project1.svg',
+                  description: 'Навчальний макет односторінкового сайту з навігацією, блоком послуг і контактною інформацією.' },
+                { id: 2, title: 'Навчальна айдентика', year: 2022, category: 'Графічний дизайн',
+                  thumbnailUrl: 'assets/img/project2.svg',
+                  description: 'Добірка навчальних ескізів фірмового стилю: кольори, типографіка та композиція рекламних матеріалів.' },
+                { id: 3, title: 'Макет каталогу', year: 2023, category: 'Вебдизайн',
+                  thumbnailUrl: 'assets/img/project2.svg',
+                  description: 'Макет каталогу з картками товарів і чіткою візуальною ієрархією для зручного перегляду на різних екранах.' },
+                { id: 4, title: 'Афіша події', year: 2024, category: 'Графічний дизайн',
+                  thumbnailUrl: 'assets/img/project3.svg',
+                  description: 'Навчальна афіша культурної події з акцентом на назві, даті та місці проведення.' },
+                { id: 5, title: 'Дизайн галереї', year: 2025, category: 'Вебдизайн',
+                  thumbnailUrl: 'assets/img/project1.svg',
+                  description: 'Адаптивна галерея для презентації візуальних робіт із мініатюрами та короткими описами.' },
+                { id: 6, title: 'Макет портфоліо', year: 2026, category: 'Вебдизайн',
+                  thumbnailUrl: 'assets/img/project3.svg',
+                  description: 'Навчальне портфоліо з розділами про автора, прикладами робіт і формою додавання нової роботи.' }
+            ],
+            nextId: 7, selectedCategory: 'all', currentYear: new Date().getFullYear(),
+            draft: { title: '', year: '', category: 'Вебдизайн' },
+            formStatus: '', lastAction: '', albumId: 1, loadedAlbumId: null,
+            photos: [], isLoading: false, albumError: ''
+        };
+    },
+    computed: {
+        filteredWorks() {
+            return this.selectedCategory === 'all' ? this.works :
+                this.works.filter(work => work.category === this.selectedCategory);
+        },
+        yearError() {
+            const year = Number(this.draft.year);
+            return this.draft.year !== '' && (!Number.isInteger(year) || year < 2000 || year > this.currentYear)
+                ? `Введіть цілий рік від 2000 до ${this.currentYear}.` : '';
+        },
+        albumSource() { return `${API_URL}?albumId=${this.albumId}`; }
+    },
+    methods: {
+        onItemToggle({ title, expanded }) {
+            // Подія дитини оновлює повідомлення у стані батьківського компонента.
+            this.lastAction = `${expanded ? 'Розгорнуто' : 'Згорнуто'} опис роботи «${title}».`;
+        },
+        addProject() {
+            const title = this.draft.title.trim();
+            if (!title || this.yearError || this.draft.year === '') {
+                this.formStatus = 'Перевірте назву та рік роботи.';
+                return;
+            }
+            const category = this.draft.category;
+            this.works.push({
+                id: this.nextId++, title, year: Number(this.draft.year), category,
+                thumbnailUrl: category === 'Вебдизайн' ? 'assets/img/project1.svg' : 'assets/img/project2.svg',
+                description: `Навчальна робота «${title}» у категорії «${category}». Для мініатюри використано навчальний ескіз.`
+            });
+            this.draft = { title: '', year: '', category: 'Вебдизайн' };
+            const hidden = this.selectedCategory !== 'all' && this.selectedCategory !== category;
+            this.formStatus = `Додано роботу «${title}».${hidden ? ' Виберіть відповідну категорію або «Усі роботи».' : ''}`;
+        },
+        async loadData() {
+            const id = Number(this.albumId);
+            if (this.isLoading || !Number.isSafeInteger(id) || id < 1) return;
+            this.isLoading = true;
+            this.albumError = '';
+            this.photos = [];
+            this.loadedAlbumId = null;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+            try {
+                const checkResponse = response => {
+                    if (!response.ok) {
+                        const error = new Error(`HTTP ${response.status}`);
+                        error.status = response.status;
+                        throw error;
+                    }
+                };
+                const albumResponse = await fetch(`${ALBUMS_URL}${id}`, { signal: controller.signal });
+                checkResponse(albumResponse);
+                const response = await fetch(`${API_URL}?albumId=${id}`, { signal: controller.signal });
+                checkResponse(response);
+                const data = await response.json();
+                if (!Array.isArray(data)) throw new Error('Очікувався масив фотографій');
+                if (data.length === 0) {
+                    const error = new Error('Порожній альбом');
+                    error.status = 404;
+                    throw error;
+                }
+                const ids = new Set();
+                this.photos = data.map(photo => {
+                    if (!Number.isSafeInteger(photo.id) || ids.has(photo.id) ||
+                        typeof photo.title !== 'string' || typeof photo.thumbnailUrl !== 'string' ||
+                        new URL(photo.thumbnailUrl).protocol !== 'https:') {
+                        throw new Error('Некоректна структура фотографії');
+                    }
+                    ids.add(photo.id);
+                    return { id: photo.id, title: photo.title, thumbnailUrl: photo.thumbnailUrl, imageFailed: false };
+                });
+                this.loadedAlbumId = id;
+                console.log(`JSONPlaceholder: альбом ${id}`, data);
+            } catch (error) {
+                this.photos = [];
+                this.albumError = error.status === 404 ? 'Альбом не знайдено' :
+                    'Не вдалося завантажити альбом. Перевір з’єднання та натисни «Оновити».';
+                console.error('Помилка завантаження фотоальбому:', error);
+            } finally {
+                clearTimeout(timeoutId);
+                this.isLoading = false;
             }
         }
-        fragment.append(card);
+    },
+    mounted() {
+        console.log('Пашко Ростислав | ІП-53 | Практикум №10 | Варіант 2 | Vue 3');
+        this.loadData();
     }
-    container.append(fragment);
-    if (container === listContainer) {
-        projectsCount.textContent = `Кількість робіт: ${projects.length}`;
-        applyCategoryFilter();
-    }
-}
-
-renderProjects(works);
-console.log(`DOM: ${listContainer.querySelectorAll('article').length} карток; recent: ${listContainer.querySelectorAll('.recent').length}`);
-
-// Приховує картки інших категорій; усі записи залишаються в масиві та DOM.
-function applyCategoryFilter() {
-    const category = categoryFilter.value;
-    let visibleCount = 0;
-    for (const card of listContainer.querySelectorAll('article')) {
-        const hidden = category !== 'all' && card.dataset.category !== category;
-        card.classList.toggle('hidden', hidden);
-        if (!hidden) visibleCount += 1;
-    }
-    filterCount.textContent = `Показано робіт: ${visibleCount}`;
-}
-
-// Подія change перемикає фільтр без повторного створення карток.
-categoryFilter.addEventListener('change', applyCategoryFilter);
-
-// Подія input відразу перевіряє, чи рік не перевищує поточний.
-function validateYear() {
-    const future = yearInput.value !== '' && Number(yearInput.value) > currentYear;
-    const message = future ? `Рік не може бути в майбутньому. Максимум — ${currentYear}.` : '';
-    yearInput.setCustomValidity(message);
-    yearError.textContent = message;
-    yearInput.setAttribute('aria-invalid', String(!yearInput.validity.valid));
-}
-yearInput.addEventListener('input', validateYear);
-
-// Подія input відхиляє назву, яка складається лише з пробілів.
-titleInput.addEventListener('input', () => {
-    titleInput.setCustomValidity(titleInput.value !== '' && titleInput.value.trim() === ''
-        ? 'Введіть назву роботи, а не лише пробіли.' : '');
-});
-
-// Подія submit додає коректний запис і оновлює галерею без перезавантаження.
-form.addEventListener('submit', event => {
-    event.preventDefault();
-    validateYear();
-    if (!form.reportValidity()) return;
-    const title = titleInput.value.trim();
-    const year = Number(yearInput.value);
-    const category = categoryInput.value;
-    const project = {
-        title, year, category,
-        image: category === 'Вебдизайн' ? 'assets/img/project1.svg' : 'assets/img/project2.svg',
-        alt: `Навчальний ескіз роботи «${title}»`
-    };
-    works.push(project);
-    renderProjects(works);
-    form.reset();
-    yearInput.setCustomValidity('');
-    yearInput.removeAttribute('aria-invalid');
-    yearError.textContent = '';
-    const hidden = categoryFilter.value !== 'all' && categoryFilter.value !== category;
-    formStatus.textContent = `Додано роботу «${title}».${hidden ? ' Щоб її побачити, виберіть її категорію або «Усі роботи».' : ''}`;
-    console.log(`Додано: ${title} | ${year} | ${category}; усього робіт: ${works.length}`);
-});
-
-
-const albumForm = document.querySelector('#album-form');
-const albumInput = document.querySelector('#album-id');
-const refreshButton = document.querySelector('#refresh-album');
-const apiGallery = document.querySelector('#api-gallery');
-const albumStatus = document.querySelector('#album-status');
-const albumError = document.querySelector('#album-error');
-const albumSource = document.querySelector('#album-source');
-let isLoading = false;
-
-// Показує очікування та блокує повторне надсилання до завершення запиту.
-function showLoading(loading) {
-    isLoading = loading;
-    refreshButton.disabled = loading;
-    albumInput.disabled = loading;
-    refreshButton.textContent = loading ? 'Завантаження…' : 'Оновити';
-    apiGallery.setAttribute('aria-busy', String(loading));
-    if (loading) albumStatus.textContent = 'Завантаження альбому…';
-}
-
-// Fetch вважає 404/500 відповіддю: перетворюємо неуспішний HTTP-статус на виняток.
-function checkResponse(response) {
-    if (!response.ok) {
-        const error = new Error(`Сервер відповів кодом HTTP ${response.status}`);
-        error.status = response.status;
-        throw error;
-    }
-}
-
-// API: https://jsonplaceholder.typicode.com/ — отримує альбом і рендерить його фото.
-async function loadData() {
-    if (isLoading || !albumForm.reportValidity()) return;
-    const albumId = Number(albumInput.value);
-    if (!Number.isSafeInteger(albumId) || albumId < 1) return;
-    const photosUrl = new URL(API_URL);
-    photosUrl.searchParams.set('albumId', String(albumId));
-    albumSource.href = photosUrl.href;
-    albumError.hidden = true;
-    albumError.textContent = '';
-    renderProjects([], apiGallery);
-    showLoading(true);
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
-    try {
-        // /photos?albumId=999999 дає 200 і []; ресурс /albums/999999 дає справжній 404.
-        const albumResponse = await fetch(`${ALBUMS_URL}${albumId}`, { signal: controller.signal });
-        checkResponse(albumResponse);
-        const response = await fetch(photosUrl.href, { signal: controller.signal });
-        checkResponse(response);
-        const data = await response.json();
-        console.log(`JSONPlaceholder: альбом ${albumId}`, data);
-        if (!Array.isArray(data)) throw new Error('Очікувався масив фотографій');
-        if (data.length === 0) {
-            const error = new Error('API повернув порожній альбом');
-            error.code = 'EMPTY_ALBUM';
-            throw error;
-        }
-        const photos = data.map(photo => {
-            if (!Number.isSafeInteger(photo.id) || typeof photo.title !== 'string' ||
-                typeof photo.thumbnailUrl !== 'string' || new URL(photo.thumbnailUrl).protocol !== 'https:') {
-                throw new Error('Некоректна структура фотографії');
-            }
-            return { id: photo.id, title: photo.title,
-                image: photo.thumbnailUrl, alt: `Мініатюра: ${photo.title}` };
-        });
-        renderProjects(photos, apiGallery);
-        albumStatus.textContent = `Альбом ${albumId} · Фотографій: ${photos.length}`;
-    } catch (error) {
-        const notFound = error.status === 404 || error.code === 'EMPTY_ALBUM';
-        albumError.textContent = notFound ? 'Альбом не знайдено' :
-            'Не вдалося завантажити альбом. Перевір з’єднання та натисни «Оновити».';
-        albumError.hidden = false;
-        albumStatus.textContent = 'Фотографій: 0';
-        console.error('Помилка завантаження фотоальбому:', error);
-    } finally {
-        clearTimeout(timeoutId);
-        showLoading(false);
-    }
-}
-
-// Повторює запит для вибраного альбому без перезавантаження сторінки.
-albumForm.addEventListener('submit', event => {
-    event.preventDefault();
-    loadData();
-});
-loadData();
+}).mount('#app');

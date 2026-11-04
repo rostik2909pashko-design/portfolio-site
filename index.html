@@ -6,6 +6,7 @@
     <title>Портфоліо Ростислава Пашка</title>
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="assets/img/project1.svg" type="image/svg+xml">
+    <script src="https://unpkg.com/vue@3.5.22/dist/vue.global.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 
@@ -21,7 +22,8 @@
     </nav>
 </header>
 
-<main>
+<noscript><p>Увімкни JavaScript для перегляду портфоліо та фотоальбому.</p></noscript>
+<main id="app" v-cloak>
     <section id="about">
         <h2>Про мене</h2>
         <p>
@@ -30,85 +32,81 @@
         </p>
     </section>
 
-    <section id="album" aria-labelledby="album-heading">
-        <h2 id="album-heading">Фотоальбом</h2>
-        <p>Навчальна добірка фотографій із JSONPlaceholder. Вибери альбом і натисни «Оновити».</p>
-        <form id="album-form" class="album-controls">
-            <div class="form-field">
-                <label for="album-id">Номер альбому</label>
-                <input id="album-id" name="albumId" type="number" value="1" min="1" step="1" required aria-describedby="album-help">
-                <small id="album-help">У добірці доступні альбоми від 1 до 100.</small>
-            </div>
-            <button id="refresh-album" type="submit">Оновити</button>
-        </form>
-        <p id="album-status" role="status" aria-live="polite"></p>
-        <p id="album-error" class="album-error" role="alert" hidden></p>
-        <p class="album-source"><a id="album-source" href="https://jsonplaceholder.typicode.com/photos?albumId=1" target="_blank" rel="noopener noreferrer">Джерело даних JSONPlaceholder</a></p>
-        <div id="api-gallery" class="api-gallery" aria-busy="false" aria-label="Фотографії вибраного альбому"></div>
-        <noscript>Увімкни JavaScript для завантаження фотоальбому.</noscript>
-    </section>
-
     <section id="works">
         <h2>Мої роботи</h2>
-        <p id="projects-count" aria-live="polite">Кількість робіт: 0</p>
+        <p>Вибери роботу та натисни «Показати опис», щоб дізнатися більше.</p>
+        <p id="projects-count">Кількість робіт: {{ works.length }}</p>
         <div class="gallery-filter">
             <label for="category-filter">Показати категорію</label>
-            <select id="category-filter">
+            <select id="category-filter" v-model="selectedCategory">
                 <option value="all">Усі роботи</option>
                 <option value="Вебдизайн">Вебдизайн</option>
                 <option value="Графічний дизайн">Графічний дизайн</option>
             </select>
-            <p id="filter-count" aria-live="polite"></p>
+            <p id="filter-count" aria-live="polite">Показано робіт: {{ filteredWorks.length }}</p>
         </div>
+        <!-- Компоненти з унікальними id замінили ручний renderProjects. -->
         <div id="gallery">
-        <article>
-            <h3>Проєкт 1</h3>
-            <img src="assets/img/project1.svg"
-                 alt="Зображення першого проєкту">
-            <p>Опис першого навчального проєкту.</p>
-        </article>
-
-        <article>
-            <h3>Проєкт 2</h3>
-            <img src="assets/img/project2.svg"
-                 alt="Зображення другого проєкту">
-            <p>Опис другого навчального проєкту.</p>
-        </article>
-
-        <article>
-            <h3>Проєкт 3</h3>
-            <img src="assets/img/project3.svg"
-                 alt="Зображення третього проєкту">
-            <p>Опис третього навчального проєкту.</p>
-        </article>
+            <portfolio-item v-for="work in filteredWorks" :key="work.id"
+                :id="work.id" :title="work.title" :year="work.year"
+                :category="work.category" :thumbnail-url="work.thumbnailUrl"
+                :description="work.description" @toggle="onItemToggle">
+            </portfolio-item>
         </div>
+        <p id="item-status" class="visually-hidden" role="status">{{ lastAction }}</p>
         <noscript>Увімкніть JavaScript, щоб побачити всі роботи портфоліо.</noscript>
         <div class="project-entry">
             <h3>Додати роботу</h3>
             <p id="form-help">Нові роботи зберігаються до перезавантаження сторінки. Для них використовується навчальний ескіз.</p>
-            <form id="project-form" aria-describedby="form-help">
+            <form id="project-form" aria-describedby="form-help" @submit.prevent="addProject">
                 <div class="form-field">
                     <label for="project-title">Назва роботи</label>
-                    <input id="project-title" name="title" type="text" required>
+                    <input id="project-title" v-model="draft.title" name="title" type="text" required maxlength="120">
                 </div>
                 <div class="form-field">
                     <label for="project-year">Рік виконання</label>
-                    <input id="project-year" name="year" type="number" required min="2000" step="1" aria-describedby="year-help year-error">
+                    <input id="project-year" v-model="draft.year" :max="currentYear" :aria-invalid="Boolean(yearError)" name="year" type="number" required min="2000" step="1" aria-describedby="year-help year-error">
                     <small id="year-help">Від 2000 року до поточного.</small>
-                    <p id="year-error" class="field-error" aria-live="polite"></p>
+                    <p id="year-error" class="field-error" aria-live="polite">{{ yearError }}</p>
                 </div>
                 <div class="form-field">
                     <label for="project-category">Категорія нової роботи</label>
-                    <select id="project-category" name="category">
+                    <select id="project-category" v-model="draft.category" name="category">
                         <option value="Вебдизайн">Вебдизайн</option>
                         <option value="Графічний дизайн">Графічний дизайн</option>
                     </select>
                 </div>
                 <button type="submit">Додати роботу</button>
             </form>
-            <p id="form-status" role="status"></p>
+            <p id="form-status" role="status">{{ formStatus }}</p>
         </div>
     </section>
+    <section id="album" aria-labelledby="album-heading">
+        <h2 id="album-heading">Фотоальбом</h2>
+        <p>Навчальна добірка фотографій із JSONPlaceholder. Вибери альбом і натисни «Оновити».</p>
+        <form id="album-form" class="album-controls" @submit.prevent="loadData">
+            <div class="form-field">
+                <label for="album-id">Номер альбому</label>
+                <input id="album-id" v-model="albumId" :disabled="isLoading" name="albumId" type="number" min="1" step="1" required aria-describedby="album-help">
+                <small id="album-help">У добірці доступні альбоми від 1 до 100.</small>
+            </div>
+            <button id="refresh-album" type="submit" :disabled="isLoading">{{ isLoading ? 'Завантаження…' : 'Оновити' }}</button>
+        </form>
+        <p id="album-status" role="status" aria-live="polite">{{ isLoading ? 'Завантаження альбому…' : (loadedAlbumId ? 'Альбом ' + loadedAlbumId + ' · ' : '') + 'Фотографій: ' + photos.length }}</p>
+        <p id="album-error" class="album-error" role="alert" v-if="albumError">{{ albumError }}</p>
+        <p class="album-source"><a id="album-source" :href="albumSource" target="_blank" rel="noopener noreferrer">Джерело даних JSONPlaceholder</a></p>
+        <div id="api-gallery" class="api-gallery" :aria-busy="isLoading" aria-label="Фотографії вибраного альбому">
+            <article v-for="photo in photos" :key="photo.id" :data-photo-id="photo.id" class="project-card">
+                <h3>{{ photo.title }}</h3>
+                <img v-if="!photo.imageFailed" :src="photo.thumbnailUrl" :alt="'Мініатюра: ' + photo.title"
+                    width="150" height="150" loading="lazy" @error="photo.imageFailed = true">
+                <p v-else class="image-error">Мініатюра тимчасово недоступна.</p>
+                <p>ID: {{ photo.id }}</p>
+            </article>
+        </div>
+        <noscript>Увімкни JavaScript для завантаження фотоальбому.</noscript>
+    </section>
+
 </main>
 <aside>
     <h2>Навички</h2>
@@ -117,6 +115,7 @@
         <li>HTML5</li>
         <li>CSS3</li>
         <li>JavaScript</li>
+        <li>Vue 3</li>
         <li>Git</li>
         <li>JetBrains Rider</li>
     </ul>
