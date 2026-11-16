@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="icon" href="assets/img/project1.svg" type="image/svg+xml">
     <script src="https://unpkg.com/vue@3.5.22/dist/vue.global.js" defer></script>
+    <script src="storage.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 
@@ -35,6 +36,13 @@
     <section id="works">
         <h2>Мої роботи</h2>
         <p>Вибери роботу та натисни «Показати опис», щоб дізнатися більше.</p>
+        <p id="storage-status" role="status">{{ storageBusy ? 'Працюємо зі сховищем…' : storageReady ? 'Роботи зберігаються в цьому браузері й відновлюються після перезавантаження.' : 'Відкриваємо сховище…' }}</p>
+        <div v-if="storageError" class="storage-error" role="alert">
+            <p>{{ storageError }}</p>
+            <button v-if="!storageReady" type="button" @click="initialiseWorks" :disabled="storageBusy">Повторити</button>
+        </div>
+        <p v-if="storageWarning" class="storage-warning" role="status">{{ storageWarning }}</p>
+        <p v-if="storageReady && !works.length" id="empty-works">Ще немає робіт. Додай першу роботу за допомогою форми.</p>
         <p id="projects-count">Кількість робіт: {{ works.length }}</p>
         <div class="gallery-filter">
             <label for="category-filter">Показати категорію</label>
@@ -49,16 +57,18 @@
         <div id="gallery">
             <portfolio-item v-for="work in filteredWorks" :key="work.id"
                 :id="work.id" :title="work.title" :year="work.year"
-                :category="work.category" :thumbnail-url="work.thumbnailUrl"
-                :description="work.description" @toggle="onItemToggle">
+                :category="work.category" :thumbnail-url="work.imageUrl"
+                :description="work.description" :busy="storageBusy || !storageReady"
+                @toggle="onItemToggle" @edit="editProject" @remove="removeProject">
             </portfolio-item>
         </div>
         <p id="item-status" class="visually-hidden" role="status">{{ lastAction }}</p>
         <noscript>Увімкніть JavaScript, щоб побачити всі роботи портфоліо.</noscript>
         <div class="project-entry">
-            <h3>Додати роботу</h3>
-            <p id="form-help">Нові роботи зберігаються до перезавантаження сторінки. Для них використовується навчальний ескіз.</p>
+            <h3>{{ editingId !== null ? 'Редагувати роботу' : 'Додати роботу' }}</h3>
+            <p id="form-help">Роботи зберігаються в цьому браузері. Можна вказати адресу зображення або залишити навчальний ескіз.</p>
             <form id="project-form" aria-describedby="form-help" @submit.prevent="addProject">
+                <fieldset :disabled="storageBusy || !storageReady">
                 <div class="form-field">
                     <label for="project-title">Назва роботи</label>
                     <input id="project-title" v-model="draft.title" name="title" type="text" required maxlength="120">
@@ -76,7 +86,19 @@
                         <option value="Графічний дизайн">Графічний дизайн</option>
                     </select>
                 </div>
-                <button type="submit">Додати роботу</button>
+                <div class="form-field">
+                    <label for="project-image">Зображення</label>
+                    <input id="project-image" v-model="draft.imageUrl" name="imageUrl" type="text" required maxlength="2000">
+                </div>
+                <div class="form-field">
+                    <label for="project-description">Опис роботи</label>
+                    <textarea id="project-description" v-model="draft.description" name="description" required maxlength="2000" rows="3"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="submit">{{ storageBusy ? 'Збереження…' : editingId !== null ? 'Зберегти зміни' : 'Додати роботу' }}</button>
+                    <button v-if="editingId !== null" type="button" @click="resetDraft">Скасувати редагування</button>
+                </div>
+                </fieldset>
             </form>
             <p id="form-status" role="status">{{ formStatus }}</p>
         </div>

@@ -437,3 +437,12 @@ button:disabled { opacity: 0.6; cursor: wait; }
 button:focus-visible, input:focus-visible, select:focus-visible {
     outline: 2px solid var(--color-accent); outline-offset: 3px;
 }
+
+/* Практикум 11: збереження, редагування і видалення робіт. */
+#project-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 16px; }
+textarea { width: 100%; font: inherit; padding: 9px 12px; resize: vertical; border: 1px solid var(--color-border); border-radius: 4px; }
+.card-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.card-actions button { font-size: .875rem; padding: 8px 10px; }
+.delete-work { background: #fff; color: #9b1c1c; border: 1px solid #9b1c1c; }
+.storage-error { color: #9b1c1c; padding: 12px; border: 1px solid currentColor; margin-bottom: 16px; }
+.storage-warning { color: #765600; }

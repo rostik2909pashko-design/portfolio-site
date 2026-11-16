@@ -6,17 +6,39 @@ const API_URL = 'https://jsonplaceholder.typicode.com/photos';
 const ALBUMS_URL = 'https://jsonplaceholder.typicode.com/albums/';
 const REQUEST_TIMEOUT_MS = 12000;
 
+const INITIAL_WORKS = [
+                { id: 1, title: 'Навчальний лендинг', year: 2021, category: 'Вебдизайн',
+                  imageUrl: 'assets/img/project1.svg',
+                  description: 'Навчальний макет односторінкового сайту з навігацією, блоком послуг і контактною інформацією.' },
+                { id: 2, title: 'Навчальна айдентика', year: 2022, category: 'Графічний дизайн',
+                  imageUrl: 'assets/img/project2.svg',
+                  description: 'Добірка навчальних ескізів фірмового стилю: кольори, типографіка та композиція рекламних матеріалів.' },
+                { id: 3, title: 'Макет каталогу', year: 2023, category: 'Вебдизайн',
+                  imageUrl: 'assets/img/project2.svg',
+                  description: 'Макет каталогу з картками товарів і чіткою візуальною ієрархією для зручного перегляду на різних екранах.' },
+                { id: 4, title: 'Афіша події', year: 2024, category: 'Графічний дизайн',
+                  imageUrl: 'assets/img/project3.svg',
+                  description: 'Навчальна афіша культурної події з акцентом на назві, даті та місці проведення.' },
+                { id: 5, title: 'Дизайн галереї', year: 2025, category: 'Вебдизайн',
+                  imageUrl: 'assets/img/project1.svg',
+                  description: 'Адаптивна галерея для презентації візуальних робіт із мініатюрами та короткими описами.' },
+                { id: 6, title: 'Макет портфоліо', year: 2026, category: 'Вебдизайн',
+                  imageUrl: 'assets/img/project3.svg',
+                  description: 'Навчальне портфоліо з розділами про автора, прикладами робіт і формою додавання нової роботи.' }
+            ];
+
 const PortfolioItem = {
     name: 'PortfolioItem',
     props: {
-        id: { type: Number, required: true },
+        id: { type: [Number, String], required: true },
         title: { type: String, required: true },
         year: { type: Number, required: true },
         category: { type: String, required: true },
         thumbnailUrl: { type: String, required: true },
-        description: { type: String, required: true }
+        description: { type: String, required: true },
+        busy: { type: Boolean, default: false }
     },
-    emits: ['toggle'],
+    emits: ['toggle', 'edit', 'remove'],
     data() {
         // Кожна картка має незалежний локальний прапорець.
         return { expanded: false };
@@ -38,6 +60,12 @@ const PortfolioItem = {
                 @click="toggleDescription">
                 {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
             </button>
+            <div class="card-actions">
+                <button type="button" :disabled="busy" @click="$emit('edit', id)"
+                    :aria-label="'Редагувати роботу «' + title + '»'">Редагувати</button>
+                <button type="button" class="delete-work" :disabled="busy" @click="$emit('remove', id)"
+                    :aria-label="'Видалити роботу «' + title + '»'">Видалити</button>
+            </div>
             <p v-show="expanded" :id="'description-' + id" class="project-description">
                 {{ description }}
             </p>
@@ -50,28 +78,10 @@ Vue.createApp({
     data() {
         return {
             // Масив попередніх робіт тепер належить реактивному стану застосунку.
-            works: [
-                { id: 1, title: 'Навчальний лендинг', year: 2021, category: 'Вебдизайн',
-                  thumbnailUrl: 'assets/img/project1.svg',
-                  description: 'Навчальний макет односторінкового сайту з навігацією, блоком послуг і контактною інформацією.' },
-                { id: 2, title: 'Навчальна айдентика', year: 2022, category: 'Графічний дизайн',
-                  thumbnailUrl: 'assets/img/project2.svg',
-                  description: 'Добірка навчальних ескізів фірмового стилю: кольори, типографіка та композиція рекламних матеріалів.' },
-                { id: 3, title: 'Макет каталогу', year: 2023, category: 'Вебдизайн',
-                  thumbnailUrl: 'assets/img/project2.svg',
-                  description: 'Макет каталогу з картками товарів і чіткою візуальною ієрархією для зручного перегляду на різних екранах.' },
-                { id: 4, title: 'Афіша події', year: 2024, category: 'Графічний дизайн',
-                  thumbnailUrl: 'assets/img/project3.svg',
-                  description: 'Навчальна афіша культурної події з акцентом на назві, даті та місці проведення.' },
-                { id: 5, title: 'Дизайн галереї', year: 2025, category: 'Вебдизайн',
-                  thumbnailUrl: 'assets/img/project1.svg',
-                  description: 'Адаптивна галерея для презентації візуальних робіт із мініатюрами та короткими описами.' },
-                { id: 6, title: 'Макет портфоліо', year: 2026, category: 'Вебдизайн',
-                  thumbnailUrl: 'assets/img/project3.svg',
-                  description: 'Навчальне портфоліо з розділами про автора, прикладами робіт і формою додавання нової роботи.' }
-            ],
-            nextId: 7, selectedCategory: 'all', currentYear: new Date().getFullYear(),
-            draft: { title: '', year: '', category: 'Вебдизайн' },
+            works: [], storageReady: false, storageBusy: false, storageError: '', storageWarning: '',
+            editingId: null,
+            selectedCategory: 'all', currentYear: new Date().getFullYear(),
+            draft: { title: '', year: '', category: 'Вебдизайн', imageUrl: 'assets/img/project1.svg', description: '' },
             formStatus: '', lastAction: '', albumId: 1, loadedAlbumId: null,
             photos: [], isLoading: false, albumError: ''
         };
@@ -93,21 +103,77 @@ Vue.createApp({
             // Подія дитини оновлює повідомлення у стані батьківського компонента.
             this.lastAction = `${expanded ? 'Розгорнуто' : 'Згорнуто'} опис роботи «${title}».`;
         },
-        addProject() {
-            const title = this.draft.title.trim();
-            if (!title || this.yearError || this.draft.year === '') {
-                this.formStatus = 'Перевірте назву та рік роботи.';
+        async initialiseWorks() {
+            this.storageBusy = true;
+            this.storageError = '';
+            try {
+                this.works = await WorkStorage.initialise(INITIAL_WORKS);
+                this.storageWarning = WorkStorage.warning;
+                this.storageReady = true;
+            } catch (error) {
+                this.storageError = 'Не вдалося відкрити IndexedDB. Дозволь зберігання даних для цього сайту та натисни «Повторити».';
+                console.error('Відкриття IndexedDB:', error);
+            } finally { this.storageBusy = false; }
+        },
+        resetDraft() {
+            this.editingId = null;
+            this.draft = { title: '', year: '', category: 'Вебдизайн',
+                imageUrl: 'assets/img/project1.svg', description: '' };
+        },
+        editProject(id) {
+            if (this.storageBusy) return;
+            const work = this.works.find(work => work.id === id);
+            if (!work) return;
+            this.editingId = id;
+            this.draft = { ...work };
+            this.formStatus = `Редагування роботи «${work.title}». Зміни поля у формі нижче.`;
+        },
+        async addProject() {
+            if (!this.storageReady || this.storageBusy) return;
+            if (!this.draft.title.trim() || !this.draft.description.trim() ||
+                this.yearError || this.draft.year === '') {
+                this.formStatus = 'Перевірте назву, опис та рік роботи.';
                 return;
             }
-            const category = this.draft.category;
-            this.works.push({
-                id: this.nextId++, title, year: Number(this.draft.year), category,
-                thumbnailUrl: category === 'Вебдизайн' ? 'assets/img/project1.svg' : 'assets/img/project2.svg',
-                description: `Навчальна робота «${title}» у категорії «${category}». Для мініатюри використано навчальний ескіз.`
-            });
-            this.draft = { title: '', year: '', category: 'Вебдизайн' };
-            const hidden = this.selectedCategory !== 'all' && this.selectedCategory !== category;
-            this.formStatus = `Додано роботу «${title}».${hidden ? ' Виберіть відповідну категорію або «Усі роботи».' : ''}`;
+            const editing = this.editingId !== null;
+            let record;
+            try {
+                record = WorkStorage.normaliseWork({ ...this.draft,
+                    year: Number(this.draft.year),
+                    id: editing ? this.editingId : crypto.randomUUID() });
+            } catch {
+                this.formStatus = 'Перевірте дані. Для зображення потрібна HTTP(S) адреса або шлях до файлу сайту.';
+                return;
+            }
+            await this.persistChange(async () => {
+                if (editing) await WorkStorage.updateItem(record);
+                else await WorkStorage.addItem(record);
+            }, `${editing ? 'Оновлено' : 'Додано'} роботу «${record.title}». Збережено в IndexedDB.`);
+            if (!this.storageError) this.resetDraft();
+        },
+        async removeProject(id) {
+            const work = this.works.find(work => work.id === id);
+            if (!work) return;
+            await this.persistChange(() => WorkStorage.deleteItem(id),
+                `Видалено роботу «${work.title}» зі списку та IndexedDB.`);
+            if (!this.storageError && this.editingId === id) this.resetDraft();
+        },
+        async persistChange(action, message) {
+            if (!this.storageReady || this.storageBusy) return;
+            this.storageBusy = true;
+            this.storageError = '';
+            this.formStatus = '';
+            try {
+                await action();
+                // Джерело рендеру після кожної CRUD-операції — фактичні записи бази.
+                this.works = await WorkStorage.getAllItems();
+                WorkStorage.saveToLocalStorage(this.works);
+                this.storageWarning = WorkStorage.warning;
+                this.formStatus = message;
+            } catch (error) {
+                this.storageError = 'Не вдалося зберегти зміну. Перевір доступ до сховища та повтори дію.';
+                console.error('Збереження роботи:', error);
+            } finally { this.storageBusy = false; }
         },
         async loadData() {
             const id = Number(this.albumId);
@@ -161,7 +227,8 @@ Vue.createApp({
         }
     },
     mounted() {
-        console.log('Пашко Ростислав | ІП-53 | Практикум №10 | Варіант 2 | Vue 3');
+        console.log('Пашко Ростислав | ІП-53 | Практикум №11 | Варіант 2 | Vue 3');
+        this.initialiseWorks();
         this.loadData();
     }
 }).mount('#app');
