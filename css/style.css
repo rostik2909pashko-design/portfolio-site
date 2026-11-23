@@ -446,3 +446,50 @@ textarea { width: 100%; font: inherit; padding: 9px 12px; resize: vertical; bord
 .delete-work { background: #fff; color: #9b1c1c; border: 1px solid #9b1c1c; }
 .storage-error { color: #9b1c1c; padding: 12px; border: 1px solid currentColor; margin-bottom: 16px; }
 .storage-warning { color: #765600; }
+
+
+/* Практикум 12, варіант 2: CSS-поява реальних робіт із IndexedDB.
+   Нові DOM-картки після завантаження, додавання й фільтрації анімуються один раз.
+   Через 450 мс ефект завершується; видалення вузла також припиняє анімацію. */
+#gallery > .project-card {
+    animation: work-appear 450ms ease-out;
+}
+
+@keyframes work-appear {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.project-image {
+    overflow: hidden;
+    margin-bottom: 12px;
+    border-radius: 4px;
+}
+
+#gallery .project-image img {
+    margin: 0;
+    border-radius: 0;
+    transition: transform 240ms ease-out;
+}
+
+/* Клавіатурний фокус дає той самий відгук, що й наведення миші. */
+#gallery > .project-card:focus-within .project-image img {
+    transform: scale(1.06);
+}
+
+/* На сенсорному екрані не створюємо «залипле» наведення. */
+@media (hover: hover) and (pointer: fine) {
+    #gallery > .project-card:hover .project-image img {
+        transform: scale(1.06);
+    }
+}
+
+/* Роботи залишаються видимими без руху за системним налаштуванням. */
+@media (prefers-reduced-motion: reduce) {
+    #gallery > .project-card { animation: none; }
+    #gallery .project-image img { transition: none; }
+    #gallery > .project-card:hover .project-image img,
+    #gallery > .project-card:focus-within .project-image img {
+        transform: none;
+    }
+}

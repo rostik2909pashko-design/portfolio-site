@@ -52,7 +52,10 @@ const PortfolioItem = {
     template: `
         <article class="project-card" :data-project-id="id">
             <h3>{{ title }}</h3>
-            <img :src="thumbnailUrl" :alt="'Ескіз роботи «' + title + '»'" loading="lazy">
+            <!-- Практикум 12: рамка обрізає збільшене фото, не зсуваючи текст. -->
+            <div class="project-image">
+                <img :src="thumbnailUrl" :alt="'Ескіз роботи «' + title + '»'" loading="lazy">
+            </div>
             <p>Рік: {{ year }}</p>
             <p>{{ category }}</p>
             <button type="button" class="description-toggle"
