@@ -8,6 +8,7 @@
     <link rel="icon" href="assets/img/project1.svg" type="image/svg+xml">
     <script src="https://unpkg.com/vue@3.5.22/dist/vue.global.js" defer></script>
     <script src="storage.js" defer></script>
+    <script src="router.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 
@@ -16,33 +17,37 @@
     <h1>Портфоліо Ростислава Пашка</h1>
 
     <nav aria-label="Основна навігація">
-        <a href="#about">Про мене</a>
-        <a href="#album">Фотоальбом</a>
-        <a href="#works">Мої роботи</a>
-        <a href="#contacts">Контакти</a>
+        <a href="#/" data-link>Мої роботи</a>
+        <a href="#/category/Вебдизайн" data-link>Вебдизайн</a>
+        <a href="#/category/Графічний%20дизайн" data-link>Графічний дизайн</a>
+        <a href="#/album" data-link>Фотоальбом</a>
+        <a href="#/about" data-link>Про мене</a>
     </nav>
 </header>
 
 <noscript><p>Увімкни JavaScript для перегляду портфоліо та фотоальбому.</p></noscript>
 <main id="app" v-cloak>
-    <section id="about">
-        <h2>Про мене</h2>
-        <p>
-            Мене звати Ростислав Пашко. Я займаюся веброзробкою
-            та цікавлюся створенням сучасних вебзастосунків.
-        </p>
-    </section>
-
-    <section id="works">
-        <h2>Мої роботи</h2>
-        <p>Вибери роботу та натисни «Показати опис», щоб дізнатися більше.</p>
+    <div v-if="route.name === 'gallery' || route.name === 'detail'">
         <p id="storage-status" role="status">{{ storageBusy ? 'Працюємо зі сховищем…' : storageReady ? 'Роботи зберігаються в цьому браузері й відновлюються після перезавантаження.' : 'Відкриваємо сховище…' }}</p>
         <div v-if="storageError" class="storage-error" role="alert">
             <p>{{ storageError }}</p>
             <button v-if="!storageReady" type="button" @click="initialiseWorks" :disabled="storageBusy">Повторити</button>
         </div>
         <p v-if="storageWarning" class="storage-warning" role="status">{{ storageWarning }}</p>
+    </div>
+    <section id="about" v-if="route.name === 'about'">
+        <h2 data-page-title tabindex="-1">Про мене</h2>
+        <p>
+            Мене звати Ростислав Пашко. Я займаюся веброзробкою
+            та цікавлюся створенням сучасних вебзастосунків.
+        </p>
+    </section>
+
+    <section id="works" v-if="route.name === 'gallery'">
+        <h2 data-page-title tabindex="-1">{{ route.title }}</h2>
+        <p>Відкрий деталі роботи або вибери категорію. Зміни адреси зберігаються в історії браузера.</p>
         <p v-if="storageReady && !works.length" id="empty-works">Ще немає робіт. Додай першу роботу за допомогою форми.</p>
+        <p v-if="storageReady && works.length && !filteredWorks.length" id="empty-category">У цій категорії ще немає робіт. <a href="#/" data-link>Переглянути всі роботи</a>.</p>
         <p id="projects-count">Кількість робіт: {{ works.length }}</p>
         <div class="gallery-filter">
             <label for="category-filter">Показати категорію</label>
@@ -103,8 +108,25 @@
             <p id="form-status" role="status">{{ formStatus }}</p>
         </div>
     </section>
-    <section id="album" aria-labelledby="album-heading">
-        <h2 id="album-heading">Фотоальбом</h2>
+    <section v-if="route.name === 'detail'" class="work-detail">
+        <p class="route-links"><a href="#/" data-link>← Усі роботи</a>
+            <a v-if="detailWork" :href="categoryHref(detailWork.category)" data-link>Роботи цієї категорії</a></p>
+        <h2 data-page-title tabindex="-1">{{ detailWork ? 'Деталі роботи' : storageReady ? 'Роботу не знайдено' : 'Завантаження роботи' }}</h2>
+        <div id="gallery" class="detail-gallery" v-if="storageReady && detailWork">
+            <portfolio-item :key="detailWork.id" :id="detailWork.id" :title="detailWork.title"
+                :year="detailWork.year" :category="detailWork.category" :thumbnail-url="detailWork.imageUrl"
+                :description="detailWork.description" :detail="true" :busy="storageBusy"
+                @edit="editProject" @remove="removeProject"></portfolio-item>
+        </div>
+        <p v-else-if="storageReady" id="missing-work">Роботи з id «{{ route.id }}» немає у сховищі цього браузера. Її могли видалити або створити на іншому пристрої.</p>
+    </section>
+    <section v-if="route.name === 'not-found'" id="not-found">
+        <h2 data-page-title tabindex="-1">Сторінку не знайдено</h2>
+        <p>Маршрут «{{ route.path }}» не існує.</p>
+        <p><a href="#/" data-link>Повернутися до галереї</a></p>
+    </section>
+    <section id="album" v-if="route.name === 'album'" aria-labelledby="album-heading">
+        <h2 id="album-heading" data-page-title tabindex="-1">Фотоальбом</h2>
         <p>Навчальна добірка фотографій із JSONPlaceholder. Вибери альбом і натисни «Оновити».</p>
         <form id="album-form" class="album-controls" @submit.prevent="loadData">
             <div class="form-field">

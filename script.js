@@ -36,9 +36,11 @@ const PortfolioItem = {
         category: { type: String, required: true },
         thumbnailUrl: { type: String, required: true },
         description: { type: String, required: true },
-        busy: { type: Boolean, default: false }
+        busy: { type: Boolean, default: false },
+        detail: { type: Boolean, default: false }
     },
     emits: ['toggle', 'edit', 'remove'],
+    computed: { detailHref() { return '#/works/' + encodeURIComponent(String(this.id)); } },
     data() {
         // Кожна картка має незалежний локальний прапорець.
         return { expanded: false };
@@ -58,7 +60,8 @@ const PortfolioItem = {
             </div>
             <p>Рік: {{ year }}</p>
             <p>{{ category }}</p>
-            <button type="button" class="description-toggle"
+            <a v-if="!detail" :href="detailHref" data-link class="work-detail-link">Відкрити роботу</a>
+            <button v-if="!detail" type="button" class="description-toggle"
                 :aria-expanded="expanded" :aria-controls="'description-' + id"
                 @click="toggleDescription">
                 {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
@@ -69,7 +72,7 @@ const PortfolioItem = {
                 <button type="button" class="delete-work" :disabled="busy" @click="$emit('remove', id)"
                     :aria-label="'Видалити роботу «' + title + '»'">Видалити</button>
             </div>
-            <p v-show="expanded" :id="'description-' + id" class="project-description">
+            <p v-show="detail || expanded" :id="'description-' + id" class="project-description">
                 {{ description }}
             </p>
         </article>`
@@ -83,13 +86,20 @@ Vue.createApp({
             // Масив попередніх робіт тепер належить реактивному стану застосунку.
             works: [], storageReady: false, storageBusy: false, storageError: '', storageWarning: '',
             editingId: null,
-            selectedCategory: 'all', currentYear: new Date().getFullYear(),
+            route: { name: 'gallery', category: 'all', title: 'Мої роботи' },
+            currentYear: new Date().getFullYear(),
             draft: { title: '', year: '', category: 'Вебдизайн', imageUrl: 'assets/img/project1.svg', description: '' },
             formStatus: '', lastAction: '', albumId: 1, loadedAlbumId: null,
             photos: [], isLoading: false, albumError: ''
         };
     },
     computed: {
+        // URL є єдиним джерелом вибраної категорії, включно з back/forward.
+        selectedCategory: {
+            get() { return this.route.category || 'all'; },
+            set(category) { AppRouter.navigate(category === 'all' ? '/' : '/category/' + encodeURIComponent(category)); }
+        },
+        detailWork() { return this.works.find(work => String(work.id) === this.route.id); },
         filteredWorks() {
             return this.selectedCategory === 'all' ? this.works :
                 this.works.filter(work => work.category === this.selectedCategory);
@@ -102,6 +112,17 @@ Vue.createApp({
         albumSource() { return `${API_URL}?albumId=${this.albumId}`; }
     },
     methods: {
+        categoryHref(category) { return '#/category/' + encodeURIComponent(category); },
+        activateView(view) {
+            this.route = view;
+            document.title = `${view.title} | Портфоліо Ростислава Пашка`;
+            // Vue замінює view в одному main; дані, чернетка і кеш альбому залишаються.
+            this.$nextTick(() => {
+                document.querySelector('#app [data-page-title]')?.focus({ preventScroll: true });
+                window.scrollTo(0, 0);
+            });
+            if (view.name === 'album' && this.loadedAlbumId === null && !this.isLoading) this.loadData();
+        },
         onItemToggle({ title, expanded }) {
             // Подія дитини оновлює повідомлення у стані батьківського компонента.
             this.lastAction = `${expanded ? 'Розгорнуто' : 'Згорнуто'} опис роботи «${title}».`;
@@ -129,6 +150,7 @@ Vue.createApp({
             if (!work) return;
             this.editingId = id;
             this.draft = { ...work };
+            if (this.route.name === 'detail') AppRouter.navigate('/');
             this.formStatus = `Редагування роботи «${work.title}». Зміни поля у формі нижче.`;
         },
         async addProject() {
@@ -230,8 +252,9 @@ Vue.createApp({
         }
     },
     mounted() {
-        console.log('Пашко Ростислав | ІП-53 | Практикум №11 | Варіант 2 | Vue 3');
+        console.log('Пашко Ростислав | ІП-53 | Практикум №13 | Варіант 2 | Власний hash-роутер');
         this.initialiseWorks();
-        this.loadData();
-    }
+        AppRouter.start(view => this.activateView(view));
+    },
+    beforeUnmount() { AppRouter.stop(); }
 }).mount('#app');

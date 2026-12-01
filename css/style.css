@@ -493,3 +493,17 @@ textarea { width: 100%; font: inherit; padding: 9px 12px; resize: vertical; bord
         transform: none;
     }
 }
+
+
+/* Практикум 13: один контейнер і спільні компоненти для маршрутів SPA. */
+nav a[aria-current="page"] { background: var(--color-secondary); font-weight: bold; }
+[data-page-title]:focus { outline: none; }
+.work-detail-link { display: block; margin-top: 14px; color: var(--color-accent); font-weight: bold; }
+.route-links { display: flex; flex-wrap: wrap; gap: 24px; }
+.route-links a, #not-found a, #empty-category a { color: var(--color-accent); }
+.work-detail { max-width: 1100px; margin: 0 auto; }
+#gallery.detail-gallery { grid-template-columns: minmax(0, 1fr); max-width: none; }
+#gallery.detail-gallery img { max-height: 65vh; aspect-ratio: auto; object-fit: contain; }
+#gallery.detail-gallery .project-description { font-size: 1rem; }
+body:has(.work-detail) { grid-template-areas: "header" "main" "footer"; grid-template-columns: minmax(0, 1fr); }
+body:has(.work-detail) aside { display: none; }
