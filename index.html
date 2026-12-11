@@ -93,7 +93,8 @@
                 </div>
                 <div class="form-field">
                     <label for="project-image">Зображення</label>
-                    <input id="project-image" v-model="draft.imageUrl" name="imageUrl" type="text" required maxlength="2000">
+                    <input id="project-image" v-model="draft.imageUrl" name="imageUrl" type="text" required maxlength="2000" aria-describedby="image-help">
+                    <small id="image-help">HTTPS URL без логіна й пароля або шлях до ескізу сайту.</small>
                 </div>
                 <div class="form-field">
                     <label for="project-description">Опис роботи</label>

@@ -10,13 +10,40 @@ const WorkStorage = (() => {
     let warning = '';
     let created = false;
 
+    const FALLBACK_IMAGE = 'assets/img/project1.svg';
+
+    // Практикум 15: URL не є HTML. Не зберігаємо credentials і віддалений HTTP.
+    function validateImageUrl(value) {
+        if (typeof value !== 'string' || !value.trim() || /[<>"\u0000-\u001f\u007f]/.test(value)) {
+            throw new Error('Некоректна адреса зображення');
+        }
+        const url = new URL(value.trim(), location.href);
+        const localDevelopment = url.protocol === 'http:' && url.origin === location.origin &&
+            ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+        if (url.username || url.password || !(url.protocol === 'https:' || localDevelopment)) {
+            throw new Error('Потрібен HTTPS URL без логіна та пароля або локальний файл сайту');
+        }
+        return value.trim();
+    }
+
+    function safeImageUrl(value) {
+        try { return validateImageUrl(value); }
+        catch { return FALLBACK_IMAGE; }
+    }
+
+    // Старі записи не втрачають назву й опис: замінюємо лише небезпечне фото.
+    // normaliseWork залишає тільки шість потрібних полів, відкидаючи зайві дані.
+    function normaliseStoredWork(work) {
+        return normaliseWork({ ...work,
+            imageUrl: safeImageUrl(work.imageUrl ?? work.thumbnailUrl ?? work.image) });
+    }
+
     // Перетворює запис на звичайний об’єкт, придатний для structured clone в IndexedDB.
     function normaliseWork(work) {
-        const imageUrl = work.imageUrl ?? work.thumbnailUrl ?? work.image;
+        const imageUrl = validateImageUrl(work.imageUrl ?? work.thumbnailUrl ?? work.image);
         const idValid = typeof work.id === 'string' ? work.id.trim() !== '' : Number.isSafeInteger(work.id);
         if (!idValid || typeof work.title !== 'string' || !work.title.trim() ||
             typeof imageUrl !== 'string' || !imageUrl.trim() ||
-            !['http:', 'https:'].includes(new URL(imageUrl, location.href).protocol) ||
             !['Вебдизайн', 'Графічний дизайн'].includes(work.category) ||
             typeof work.description !== 'string') throw new Error('Некоректний запис роботи');
         const year = work.year ?? new Date().getFullYear();
@@ -47,7 +74,7 @@ const WorkStorage = (() => {
             if (raw === null) return [];
             const items = JSON.parse(raw);
             if (!Array.isArray(items)) throw new Error('Очікувався масив робіт');
-            const result = items.map(normaliseWork);
+            const result = items.map(normaliseStoredWork);
             if (new Set(result.map(w => w.id)).size !== result.length) throw new Error('Повторні id');
             return result;
         } catch (error) {
@@ -112,6 +139,11 @@ const WorkStorage = (() => {
 
     // READ: отримує всі роботи після завершення readonly транзакції.
     async function getAllItems() {
+        const items = await readRawItems();
+        return items.map(normaliseStoredWork);
+    }
+
+    async function readRawItems() {
         return transact('readonly', (store, done) => {
             const request = store.getAll();
             request.onsuccess = () => done(request.result);
@@ -174,9 +206,27 @@ const WorkStorage = (() => {
             await transact('readwrite', store => seed.map(normaliseWork).forEach(w => store.put(w)));
         }
         created = false;
-        return getAllItems();
+        const rawItems = await readRawItems();
+        const safeItems = rawItems.map(normaliseStoredWork);
+        if (JSON.stringify(rawItems) !== JSON.stringify(safeItems)) {
+            await transact('readwrite', store => safeItems.forEach(item => store.put(item)));
+            const copied = saveToLocalStorage(safeItems);
+            warning = 'Старі записи перевірено: небезпечні адреси зображень замінено ескізом, зайві поля прибрано.' +
+                (copied ? '' : ' Копію localStorage оновити не вдалося.');
+        } else {
+            // Оновлюємо й стару резервну копію, навіть якщо основна база вже безпечна.
+            try {
+                const copy = localStorage.getItem(LOCAL_KEY);
+                if ((safeItems.length || migrated) && copy !== null &&
+                    JSON.stringify(JSON.parse(copy)) !== JSON.stringify(safeItems)) {
+                    saveToLocalStorage(safeItems);
+                }
+            } catch { /* Недоступність/пошкодження localStorage вже оброблено вище. */ }
+        }
+        return safeItems;
     }
     return { openDB, addItem, updateItem, getAllItems, deleteItem, initialise,
         migrateFromLocalStorage, saveToLocalStorage, loadFromLocalStorage, normaliseWork,
+        validateImageUrl, safeImageUrl,
         get warning() { return warning; } };
 })();

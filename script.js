@@ -40,11 +40,15 @@ const PortfolioItem = {
         readOnly: { type: Boolean, default: false }
     },
     emits: ['toggle', 'edit', 'remove'],
-    computed: { detailHref() { return '#/works/' + encodeURIComponent(String(this.id)); } },
+    computed: {
+        detailHref() { return '#/works/' + encodeURIComponent(String(this.id)); },
+        safeImageSrc() { return WorkStorage.safeImageUrl(this.thumbnailUrl); }
+    },
     data() {
         // Кожна картка має незалежний локальний прапорець.
-        return { expanded: false };
+        return { expanded: false, imageFailed: false };
     },
+    watch: { thumbnailUrl() { this.imageFailed = false; } },
     methods: {
         toggleDescription() {
             this.expanded = !this.expanded;
@@ -56,7 +60,10 @@ const PortfolioItem = {
             <h3>{{ title }}</h3>
             <!-- Практикум 12: рамка обрізає збільшене фото, не зсуваючи текст. -->
             <div class="project-image">
-                <img :src="thumbnailUrl" :alt="'Ескіз роботи «' + title + '»'" loading="lazy">
+                <!-- Назва та опис залишаються текстом через інтерполяцію Vue. -->
+                <img v-if="!imageFailed" :src="safeImageSrc" :alt="'Ескіз роботи «' + title + '»'"
+                    loading="lazy" referrerpolicy="no-referrer" @error="imageFailed = true">
+                <span v-else role="img" :aria-label="'Зображення недоступне: ' + title">Зображення недоступне</span>
             </div>
             <p>Рік: {{ year }}</p>
             <p>{{ category }}</p>
@@ -167,7 +174,7 @@ Vue.createApp({
                     year: Number(this.draft.year),
                     id: editing ? this.editingId : crypto.randomUUID() });
             } catch {
-                this.formStatus = 'Перевірте дані. Для зображення потрібна HTTP(S) адреса або шлях до файлу сайту.';
+                this.formStatus = 'Перевірте дані. Для зображення потрібен HTTPS URL без логіна й пароля або шлях до файлу сайту.';
                 return;
             }
             await this.persistChange(async () => {
