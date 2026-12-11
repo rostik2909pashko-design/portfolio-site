@@ -12,7 +12,7 @@ const AppRouter = (() => {
     function renderCategory({ show, params }) {
         show({ name: 'gallery', category: params.category, title: `Категорія: ${params.category}` });
     }
-    function renderAlbum({ show }) { show({ name: 'album', title: 'Фотоальбом' }); }
+    function renderAlbum({ show }) { show({ name: 'album', title: 'Каталог сервера' }); }
     function renderAbout({ show }) { show({ name: 'about', title: 'Про мене' }); }
     function renderNotFound({ show, path }) {
         show({ name: 'not-found', path, title: 'Сторінку не знайдено' });

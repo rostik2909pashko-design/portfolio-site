@@ -20,7 +20,7 @@
         <a href="#/" data-link>Мої роботи</a>
         <a href="#/category/Вебдизайн" data-link>Вебдизайн</a>
         <a href="#/category/Графічний%20дизайн" data-link>Графічний дизайн</a>
-        <a href="#/album" data-link>Фотоальбом</a>
+        <a href="#/album" data-link>Каталог сервера</a>
         <a href="#/about" data-link>Про мене</a>
     </nav>
 </header>
@@ -126,29 +126,25 @@
         <p><a href="#/" data-link>Повернутися до галереї</a></p>
     </section>
     <section id="album" v-if="route.name === 'album'" aria-labelledby="album-heading">
-        <h2 id="album-heading" data-page-title tabindex="-1">Фотоальбом</h2>
-        <p>Навчальна добірка фотографій із JSONPlaceholder. Вибери альбом і натисни «Оновити».</p>
+        <h2 id="album-heading" data-page-title tabindex="-1">Каталог сервера</h2>
+        <p>Роботи з локального сервера. Залиш поле порожнім для всього каталогу або введи ID однієї роботи.</p>
         <form id="album-form" class="album-controls" @submit.prevent="loadData">
             <div class="form-field">
-                <label for="album-id">Номер альбому</label>
-                <input id="album-id" v-model="albumId" :disabled="isLoading" name="albumId" type="number" min="1" step="1" required aria-describedby="album-help">
-                <small id="album-help">У добірці доступні альбоми від 1 до 100.</small>
+                <label for="album-id">ID роботи</label>
+                <input id="album-id" v-model="albumId" :disabled="isLoading" name="workId" type="text" maxlength="100" aria-describedby="album-help">
+                <small id="album-help">Наприклад, 2. Порожнє поле — усі роботи.</small>
             </div>
             <button id="refresh-album" type="submit" :disabled="isLoading">{{ isLoading ? 'Завантаження…' : 'Оновити' }}</button>
         </form>
-        <p id="album-status" role="status" aria-live="polite">{{ isLoading ? 'Завантаження альбому…' : (loadedAlbumId ? 'Альбом ' + loadedAlbumId + ' · ' : '') + 'Фотографій: ' + photos.length }}</p>
+        <p id="album-status" role="status" aria-live="polite">{{ isLoading ? 'Завантаження робіт…' : 'Отримано робіт: ' + photos.length }}</p>
         <p id="album-error" class="album-error" role="alert" v-if="albumError">{{ albumError }}</p>
-        <p class="album-source"><a id="album-source" :href="albumSource" target="_blank" rel="noopener noreferrer">Джерело даних JSONPlaceholder</a></p>
-        <div id="api-gallery" class="api-gallery" :aria-busy="isLoading" aria-label="Фотографії вибраного альбому">
-            <article v-for="photo in photos" :key="photo.id" :data-photo-id="photo.id" class="project-card">
-                <h3>{{ photo.title }}</h3>
-                <img v-if="!photo.imageFailed" :src="photo.thumbnailUrl" :alt="'Мініатюра: ' + photo.title"
-                    width="150" height="150" loading="lazy" @error="photo.imageFailed = true">
-                <p v-else class="image-error">Мініатюра тимчасово недоступна.</p>
-                <p>ID: {{ photo.id }}</p>
-            </article>
+        <p class="album-source"><a id="album-source" :href="albumSource" target="_blank" rel="noopener noreferrer">Відкрити JSON відповіді сервера</a></p>
+        <div id="api-gallery" class="api-gallery" :aria-busy="isLoading" aria-label="Роботи з локального сервера">
+            <portfolio-item v-for="work in photos" :key="work.id" :id="work.id" :title="work.title"
+                :year="work.year" :category="work.category" :thumbnail-url="work.imageUrl"
+                :description="work.description" :detail="true" :read-only="true"></portfolio-item>
         </div>
-        <noscript>Увімкни JavaScript для завантаження фотоальбому.</noscript>
+        <p>Цей каталог доступний для перегляду. Власні роботи додаються й редагуються в розділі «Мої роботи» та зберігаються в браузері.</p>
     </section>
 
 </main>

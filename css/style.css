@@ -507,3 +507,7 @@ nav a[aria-current="page"] { background: var(--color-secondary); font-weight: bo
 #gallery.detail-gallery .project-description { font-size: 1rem; }
 body:has(.work-detail) { grid-template-areas: "header" "main" "footer"; grid-template-columns: minmax(0, 1fr); }
 body:has(.work-detail) aside { display: none; }
+
+/* Практикум 14: API повертає повні роботи портфоліо. */
+.api-gallery .project-image img { width: 100%; height: auto; margin: 0; aspect-ratio: 3 / 2; }
+.api-gallery .project-description { margin-top: 12px; color: var(--color-text); }

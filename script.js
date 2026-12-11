@@ -2,8 +2,7 @@
 // Обрано Vue 3: CDN і HTML-шаблони дають реактивні компоненти без збірки та JSX.
 // renderProjects із практикуму 7 замінено v-for і компонентом PortfolioItem.
 // Галерея, форма й фотоальбом оновлюються через стан Vue без ручного DOM API.
-const API_URL = 'https://jsonplaceholder.typicode.com/photos';
-const ALBUMS_URL = 'https://jsonplaceholder.typicode.com/albums/';
+const API_URL = '/api/works';
 const REQUEST_TIMEOUT_MS = 12000;
 
 const INITIAL_WORKS = [
@@ -37,7 +36,8 @@ const PortfolioItem = {
         thumbnailUrl: { type: String, required: true },
         description: { type: String, required: true },
         busy: { type: Boolean, default: false },
-        detail: { type: Boolean, default: false }
+        detail: { type: Boolean, default: false },
+        readOnly: { type: Boolean, default: false }
     },
     emits: ['toggle', 'edit', 'remove'],
     computed: { detailHref() { return '#/works/' + encodeURIComponent(String(this.id)); } },
@@ -66,7 +66,7 @@ const PortfolioItem = {
                 @click="toggleDescription">
                 {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
             </button>
-            <div class="card-actions">
+            <div v-if="!readOnly" class="card-actions">
                 <button type="button" :disabled="busy" @click="$emit('edit', id)"
                     :aria-label="'Редагувати роботу «' + title + '»'">Редагувати</button>
                 <button type="button" class="delete-work" :disabled="busy" @click="$emit('remove', id)"
@@ -89,7 +89,7 @@ Vue.createApp({
             route: { name: 'gallery', category: 'all', title: 'Мої роботи' },
             currentYear: new Date().getFullYear(),
             draft: { title: '', year: '', category: 'Вебдизайн', imageUrl: 'assets/img/project1.svg', description: '' },
-            formStatus: '', lastAction: '', albumId: 1, loadedAlbumId: null,
+            formStatus: '', lastAction: '', albumId: '', loadedAlbumId: null,
             photos: [], isLoading: false, albumError: ''
         };
     },
@@ -109,7 +109,7 @@ Vue.createApp({
             return this.draft.year !== '' && (!Number.isInteger(year) || year < 2000 || year > this.currentYear)
                 ? `Введіть цілий рік від 2000 до ${this.currentYear}.` : '';
         },
-        albumSource() { return `${API_URL}?albumId=${this.albumId}`; }
+        albumSource() { const id = String(this.albumId).trim(); return id ? `${API_URL}/${encodeURIComponent(id)}` : API_URL; }
     },
     methods: {
         categoryHref(category) { return '#/category/' + encodeURIComponent(category); },
@@ -201,8 +201,7 @@ Vue.createApp({
             } finally { this.storageBusy = false; }
         },
         async loadData() {
-            const id = Number(this.albumId);
-            if (this.isLoading || !Number.isSafeInteger(id) || id < 1) return;
+            if (this.isLoading) return;
             this.isLoading = true;
             this.albumError = '';
             this.photos = [];
@@ -210,41 +209,28 @@ Vue.createApp({
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
             try {
-                const checkResponse = response => {
-                    if (!response.ok) {
-                        const error = new Error(`HTTP ${response.status}`);
-                        error.status = response.status;
-                        throw error;
-                    }
-                };
-                const albumResponse = await fetch(`${ALBUMS_URL}${id}`, { signal: controller.signal });
-                checkResponse(albumResponse);
-                const response = await fetch(`${API_URL}?albumId=${id}`, { signal: controller.signal });
-                checkResponse(response);
-                const data = await response.json();
-                if (!Array.isArray(data)) throw new Error('Очікувався масив фотографій');
-                if (data.length === 0) {
-                    const error = new Error('Порожній альбом');
-                    error.status = 404;
+                // Той самий async/await + response.ok + try/catch, тепер власний API.
+                const response = await fetch(this.albumSource, { signal: controller.signal });
+                if (!response.ok) {
+                    const error = new Error(`HTTP ${response.status}`);
+                    error.status = response.status;
                     throw error;
                 }
-                const ids = new Set();
-                this.photos = data.map(photo => {
-                    if (!Number.isSafeInteger(photo.id) || ids.has(photo.id) ||
-                        typeof photo.title !== 'string' || typeof photo.thumbnailUrl !== 'string' ||
-                        new URL(photo.thumbnailUrl).protocol !== 'https:') {
-                        throw new Error('Некоректна структура фотографії');
-                    }
-                    ids.add(photo.id);
-                    return { id: photo.id, title: photo.title, thumbnailUrl: photo.thumbnailUrl, imageFailed: false };
-                });
-                this.loadedAlbumId = id;
-                console.log(`JSONPlaceholder: альбом ${id}`, data);
+                if (!response.headers.get('Content-Type')?.includes('application/json')) {
+                    throw new Error('Очікувався JSON');
+                }
+                const data = await response.json();
+                const list = String(this.albumId).trim() ? [data] : data;
+                if (!Array.isArray(list)) throw new Error('Очікувався масив робіт');
+                const records = list.map(WorkStorage.normaliseWork);
+                if (new Set(records.map(work => work.id)).size !== records.length) throw new Error('Повторні id');
+                this.photos = records;
+                this.loadedAlbumId = String(this.albumId).trim() || 'all';
             } catch (error) {
                 this.photos = [];
-                this.albumError = error.status === 404 ? 'Альбом не знайдено' :
-                    'Не вдалося завантажити альбом. Перевір з’єднання та натисни «Оновити».';
-                console.error('Помилка завантаження фотоальбому:', error);
+                this.albumError = error.status === 404 ? 'Роботу або API не знайдено (404). Для API запусти Node.js-сервер локально.' :
+                    'Не вдалося завантажити роботи. Перевір локальний сервер і натисни «Оновити».';
+                console.error('Завантаження власного API:', error);
             } finally {
                 clearTimeout(timeoutId);
                 this.isLoading = false;
@@ -252,7 +238,7 @@ Vue.createApp({
         }
     },
     mounted() {
-        console.log('Пашко Ростислав | ІП-53 | Практикум №13 | Варіант 2 | Власний hash-роутер');
+        console.log('Пашко Ростислав | ІП-53 | Практикум №14 | Варіант 2 | Власний hash-роутер');
         this.initialiseWorks();
         AppRouter.start(view => this.activateView(view));
     },
